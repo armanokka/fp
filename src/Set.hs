@@ -68,7 +68,7 @@ difference :: (Eq a, Hashable a) => Set a -> Set a -> Set a
 difference (Set t1) (Set t2) =
     Set $ foldr removeIfInT2 t1 (SCH.toList t2)
   where
-    removeIfInT2 (k, _) acc = SCH.delete k acc
+    removeIfInT2 (k, _) = SCH.delete k
 
 intersection :: (Eq a, Hashable a) => Set a -> Set a -> Set a
 intersection (Set t1) (Set t2) =
