@@ -2,9 +2,9 @@ name: Haskell CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "lab2" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "lab2" ]
 
 permissions:
   contents: read

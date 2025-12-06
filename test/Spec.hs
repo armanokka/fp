@@ -1,30 +1,45 @@
-import qualified Data.Text as T
-import qualified Data.Text.IO as TIO
-import qualified Prob5 as R
-import qualified Prob25 as K
+module Main where
+
+import Test.QuickCheck
+import qualified Set as S
+import Data.Hashable (Hashable)
+import Data.List (nub)
+
+instance (Eq a, Hashable a, Arbitrary a) => Arbitrary (S.Set a) where
+  arbitrary = S.fromList <$> arbitrary
+
+prop_sizeCorrectness :: [Int] -> Bool
+prop_sizeCorrectness xs =
+  S.size (S.fromList xs) == length (nub xs)
+
+prop_insertMember :: Int -> S.Set Int -> Bool
+prop_insertMember x s = S.member x (S.insert x s)
+
+prop_deleteNotMember :: Int -> S.Set Int -> Bool
+prop_deleteNotMember x s =
+  let s' = S.insert x s
+  in S.notMember x (S.delete x s')
+
+prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool
+prop_unionMember x a b =
+  S.member x (S.union a b) == (S.member x a || S.member x b)
 
 main :: IO ()
 main = do
-  TIO.putStrLn (T.pack "1 tests")
-  assertEquals (R.tailrecpic 20, 232792560) (T.pack "Хвостовая рекурсия")
-  assertEquals (R.recursionpic 20, 232792560) (T.pack "Рекурсия")
-  assertEquals (R.modulpic 20, 232792560) (T.pack "Модульная реализация")
-  assertEquals (R.mappedpic 20, 232792560) (T.pack "Map-реализация")
-  assertEquals (R.infinitypic 20, 232792560) (T.pack "Бесконечный список")
-  TIO.putStrLn (T.pack "end\n")
+  putStrLn "Testing Monoid laws for Set ..."
+  quickCheck (S.propMonoidLeftId        :: S.Set Int -> Bool)
+  quickCheck (S.propMonoidRightId       :: S.Set Int -> Bool)
+  quickCheck (S.propMonoidAssociativity :: S.Set Int -> S.Set Int -> S.Set Int -> Bool)
 
-  TIO.putStrLn (T.pack "2 tests\n")
-  assertEquals (K.tailrecpic, 4782) (T.pack "Хвостовая рекурсия")
-  assertEquals (K.recursionpic, 4782) (T.pack "Рекурсия")
-  assertEquals (K.modulpic, 4782) (T.pack "Модульная реализация")
-  assertEquals (K.mappedpic, 4782) (T.pack "Map-реализация")
-  assertEquals (K.infinitypic, 4782) (T.pack "Бесконечный список")
-  assertEquals (K.zipwithpic, 4782) (T.pack "ZipWith с коррекцией индексации")
-  TIO.putStrLn (T.pack "end\n")
 
-assertEquals :: (Eq a, Show a) => (a, a) -> T.Text -> IO ()
-assertEquals (a, b) testDesc =
-  TIO.putStrLn $
-    (if a == b then T.pack "Passed: " else T.pack "Failed: ")
-      <> testDesc
-      <> (if a == b then T.empty else T.pack (" (получено " <> show a <> ", ожидалось " <> show b <> ")"))
+  putStrLn "Testing size correctness..."
+  quickCheck (prop_sizeCorrectness :: [Int] -> Bool)
+
+  putStrLn "Testing insert..."
+  quickCheck (prop_insertMember :: Int -> S.Set Int -> Bool)
+
+  putStrLn "Testing delete..."
+  quickCheck (prop_deleteNotMember :: Int -> S.Set Int -> Bool)
+
+  putStrLn "Testing union..."
+  quickCheck (prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool)

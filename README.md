@@ -1,167 +1,190 @@
-# Лабораторная работа 1. Проект Эйлера
-Вариант: 5, 25 
+# Лабораторная работа 2.
+Вариант: sc-set
 
 
 ФИО: Торениязов Арман Ажинияз Улы 
 
-Цель: освоить базовые приёмы и абстракции функционального программирования: функции, поток управления и поток данных, сопоставление с образцом, рекурсия, свёртка, отображение, работа с функциями как с данными, списки.
+Цель: освоиться с построением пользовательских типов данных, полиморфизмом, рекурсивными алгоритмами и средствами тестирования (unit testing, property-based testing).
 
-## Условия задачек
-
-### Задача 5
-
-2520 is the smallest number that can be divided by each of the numbers from 1 to 10 without any remainder. What is the smallest positive number that is evenly divisible by all of the numbers from 1 to 20?
-
-### Задача 25
-The Fibonacci sequence is defined by the recurrence relation:
-
-$F_n = F_{n−1} + F_{n−2}$, where $F_1 = 1$ and $F_2 = 1.$ 
-
-Hence the first 12 terms will be:
-```math
-F_1 = 1, \\
-F_2 = 1, \\
-F_3 = 2, \\
-F_4 = 3, \\
-F_5 = 5, \\
-F_6 = 8, \\
-F_7 = 13, \\
-F_8 = 21, \\
-F_9 = 34, \\
-F_{10} = 55, \\
-F_{11} = 89, \\
-F_{12} = 144
+## Структура
+Множество (`Set`) реализовано как враппер над собственной хеш-таблицей `Table`, где важен только факт присутствия ключа, а не количество вхождений. Поэтому в таблице хранятся пары вида `k -> ()`:
 ```
-
-The 12th term, $F_{12}$, is the first term to contain three digits.
-
-What is the first term in the Fibonacci sequence to contain 1000 digits?
-
+newtype Set a = Set (SCH.Table a ())
+    deriving (Show)
+```
 ## Реализация
-### Задачка 5
-- Служебная функция `checkI`
+### Основные операции Set
+### Вставка элементов
 ```
-checkI :: Int -> Int -> Bool
-checkI n i = all (\j -> i `mod` j == 0) [1 .. n]
+insert :: (Eq a, Hashable a) => a -> Set a -> Set a
+insert x (Set table) = Set (SCH.insert x () table)
 ```
-- Хвостовая рекурсия:
-```
-tailrecpic :: Int -> Int
-tailrecpic n = go n
-  where
-    go i
-      | checkI n i = i
-      | otherwise = go (i + n)
-``` 
-- Рекурсия (добавлены + и - i, для наглядного примера разницы между хвостовой и обычной)
-```
-recursionpic :: Int -> Int
-recursionpic n = go n
-  where
-    go i
-      | checkI n i = i
-      | otherwise = i + go (i + n) - i
-```
-- Реализация с явным разделением на генерацию, фильтрацию и свертку:
-```
-modulpic :: Int -> Int
-modulpic n = head (valid n (candidates n))
-  where
-    candidates m = [m, 2*m ..]
-    valid m xs = filter (checkI m) xs
-```
-- Реализация при помощи map:
-```
-mappedpic :: Int -> Int
-mappedpic n =
-  fst.head.filter snd $
-    map (\x -> (x, checkI n x)) [n, 2*n ..]
-```
-- Реализация с использованием бесконечных списков:
-```
-infinitypic :: Int -> Int
-infinitypic n = head [i | i <- [n, 2*n ..], checkI n i]
-```
-- Кусок реализации на питоне для сравнения:
-```
-for i in range(1,1000):
-    fraction = 1/Decimal(i)
-    pattern = re.search(r"^[0-9]\.[0-9]*([0-9]{7,}?)(\1+)[0-9]*?$", str(fraction))
-    
-    length = displaymatch(pattern)
 
-    if length > maxlen:
-        maxlen = length
-        d = i
+### Удаление элементов
 ```
-### Задачка 25
-- Служебные функции `target`
+delete :: (Eq a, Hashable a) => a -> Set a -> Set a
+delete x (Set table) = Set (SCH.delete x table)
 ```
-target :: Integer
-target = 10 ^ 999 
 
+### Объединение
 ```
-- Хвостовая рекурсия:
+union :: (Eq a, Hashable a) => Set a -> Set a -> Set a
+union (Set t1) (Set t2) =
+    Set (SCH.unionWith (\_ _ -> ()) t1 t2)
 ```
-tailrecpic :: Int
-tailrecpic = go 1 1 2
-  where
-    go a b i
-      | b >= target = i
-      | otherwise = go b (a + b) (i + 1)
-```
-- Рекурсия
-```
-recursionpic :: Int
-recursionpic = findIndexRec 1 1 2
-  where
-    findIndexRec a b i
-      | b >= target = i
-      | otherwise = findIndexRec b (a + b) (i + 1)
-```
-- Реализация с явным разделением на генерацию, фильтрацию и свертку:
-```
-modulpic :: Int
-modulpic = (+1) $ length $ takeWhile (< target) fibs
-  where
-    fibs = 1 : 1 : zipWith (+) fibs (tail fibs)
-```
-- Реализация при помощи map:
-```
-mappedpic :: Int
-mappedpic = (+1) $ length $ takeWhile (< target) fibs
-  where
-    fibs = map fst $ iterate (\(a, b) -> (b, a + b)) (1, 1)
-```
-- Реализация с использованием бесконечных списков:
-```
-infinitypic :: Int
-infinitypic = (+1) $ length $ takeWhile (< target) fibs
-  where
-    fibs = fibgen 1 1
-    fibgen a b = a : fibgen b (a + b)
 
-zipwithpic :: Int
-zipwithpic = (+1) $ length $ takeWhile (< target) fibs
+### Разность и пересечение
+```
+difference :: (Eq a, Hashable a) => Set a -> Set a -> Set a
+difference (Set t1) (Set t2) =
+    Set $ foldr removeIfInT2 t1 (SCH.toList t2)
   where
-    fibs = 1 : 1 : zipWith (+) fibs (tail fibs)
+    removeIfInT2 (k, _) acc = SCH.delete k acc
+intersection :: (Eq a, Hashable a) => Set a -> Set a -> Set a
+intersection (Set t1) (Set t2) =
+    Set $ foldr addIfCommon SCH.empty (SCH.toList t1)
+  where
+    addIfCommon (k, _) acc =
+        if SCH.member k t2
+           then SCH.insert k () acc
+           else acc
 ```
-- Кусок реализации на питоне для сравнения:
+
+### Размер множества
 ```
-fibonnaci = [1,1]
-largedigits = []
-i = 2
-while i < 10000:
-    new = fibonnaci[i-1] + fibonnaci[i-2]
-    if len(str(new)) == 1000:
-        break
-    else:
-        fibonnaci.append(new)
-    i+=1
-print i
+size :: Set a -> Int
+size (Set table) = length (SCH.toList table)
+```
+
+### Фильтрация
+```
+filterSet :: (Eq a, Hashable a) => (a -> Bool) -> Set a -> Set a
+filterSet p = fromList . filter p . toList
+```
+
+### Отображение
+```
+mapSet :: (Eq b, Hashable b) => (a -> b) -> Set a -> Set b
+mapSet f = fromList . map f . toList
+```
+
+### Свёртки
+```
+foldrSet :: (a -> b -> b) -> b -> Set a -> b
+foldrSet f z = foldr f z . toList
+
+foldlSet :: (b -> a -> b) -> b -> Set a -> b
+foldlSet f z = foldl f z . toList
+```
+
+### Реализация классов типов
+Моносоединение (`Semigroup`) и моноид (`Monoid`) определены через операцию объединения множества:
+```
+instance (Eq a, Hashable a) => Semigroup (Set a) where
+    (<>) = union
+
+instance (Eq a, Hashable a) => Monoid (Set a) where
+    mempty = empty
+```
+
+### Eq
+Для корректного и эффективного сравнения двух множеств (без зависимости от внутреннего порядка бакетов) реализовано следующее:
+```
+instance (Eq a, Hashable a) => Eq (Set a) where
+    s1 == s2 =
+        size s1 == size s2 &&
+        all (`member` s2) (toList s1)
+```
+
+Сравнение происходит в два шага: 
+
+- Сравниваются размеры множеств (size s1 == size s2)
+
+- Проверяется, что каждый элемент из s1 содержится в s2.
+
+## Тестирование
+
+## Для генерации случайных множеств определён экземпляр Arbitrary:
+```
+instance (Eq a, Hashable a, Arbitrary a) => Arbitrary (S.Set a) where
+  arbitrary = S.fromList <$> arbitrary
+```
+## Свойства моноида
+```
+propMonoidLeftId :: (Eq a, Hashable a) => S.Set a -> Bool
+propMonoidLeftId a = S.empty `S.union` a == a
+
+propMonoidRightId :: (Eq a, Hashable a) => S.Set a -> Bool
+propMonoidRightId a = a `S.union` S.empty == a
+
+propMonoidAssociativity :: (Eq a, Hashable a) => S.Set a -> S.Set a -> S.Set a -> Bool
+propMonoidAssociativity a b c =
+    a `S.union` (b `S.union` c) == (a `S.union` b) `S.union` c
+```
+
+В тестах они вызываются так:
+```
+main :: IO ()
+main = do
+  putStrLn "Testing Monoid laws for Set..."
+  quickCheck (S.propMonoidLeftId        :: S.Set Int -> Bool)
+  quickCheck (S.propMonoidRightId       :: S.Set Int -> Bool)
+  quickCheck (S.propMonoidAssociativity :: S.Set Int -> S.Set Int -> S.Set Int -> Bool)
+```
+
+## Корректность union:
+```
+prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool
+prop_unionMember x a b =
+  S.member x (S.union a b) == (S.member x a || S.member x b)
+```
+
+## Запуск этих свойств:
+```
+  putStrLn "Testing size correctness..."
+  quickCheck (prop_sizeCorrectness :: [Int] -> Bool)
+
+  putStrLn "Testing insert..."
+  quickCheck (prop_insertMember :: Int -> S.Set Int -> Bool)
+
+  putStrLn "Testing delete..."
+  quickCheck (prop_deleteNotMember :: Int -> S.Set Int -> Bool)
+
+  putStrLn "Testing union..."
+  quickCheck (prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool)
+  ```
+## Результаты
+### stacktest
+```
+Testing Monoid laws for Set ...
++++ OK, passed 100 tests.
++++ OK, passed 100 tests.
++++ OK, passed 100 tests.
+Testing size correctness...
++++ OK, passed 100 tests.
+Testing insert...
++++ OK, passed 100 tests.
+Testing delete...
++++ OK, passed 100 tests.
+Testing union...
++++ OK, passed 100 tests.
+```
+### stackrun
+```
+Set 1:
+[1,2,3,4]
+Set 2:
+[2,4,5]
+Union:
+[1,2,3,4,5]
+Intersection:
+[2,4]
+Difference:
+[1,3]
+Filter (>3) on s1:
+[4]
+Map (*10) on s1:
+[40,10,20,30]
 ```
 # Вывод
-В ходе выполнения работы были исследованы разные подходы к решению двух задач из `Project Euler` 
-- задача номер 5 (поиск наименьшего числа, кратного числам 1..N) \ 
-- задача номер 25 (определение индекса первого числа Фибоначчи, содержащего 1000 цифр) \
-Для каждой задачи были реализованы несколько вариантов решения, отражающие ключевые техники функционального программирования, работа продемонстрировала возможности Haskell как языка, в котором можно выразить одну задачу множеством способов, подчеркивая важные концепции функционального программирования: чистоту, композицию, рекурсию и ленивые вычисления.
+В ходе работы была реализована структура данных `Set` на основе отдельной цепочечной хеш-таблицы (`sc-set`), поддерживающая вставку, удаление, фильтрацию, отображение и свёртки. Структура была определена как моноид, а её свойства проверены с помощью property-based тестирования. Работа позволила на практике применить ключевые принципы функционального программирования - неизменяемость, полиморфизм, композицию функций и абстракцию поверх пользовательских типов.
