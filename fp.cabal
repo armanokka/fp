@@ -25,7 +25,16 @@ source-repository head
 
 library
   exposed-modules:
-      Lib
+      Compiler
+      Language.Parsing.Lexer
+      Language.Parsing.Parser
+      Language.Parsing.Util
+      Language.Prelude
+      Language.Types
+      Machine
+      Util.Assoc
+      Util.Heap
+      Util.StatHeap
   other-modules:
       Paths_fp
   autogen-modules:

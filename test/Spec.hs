@@ -1,23 +1,21 @@
-import qualified Data.List as L
-import Lib
-import Test.QuickCheck
+import Compiler
 
 main :: IO ()
 main = do
-  putStrLn "Cheking lagrangia interpolation"
-  quickCheck (withMaxSuccess 1000 propLagId)
-  putStrLn "Cheking linear interpolation"
-  quickCheck (withMaxSuccess 1000 propLinId)
+    gcdAns <- getAns "examples/gcd.smol"
+    assertEquals (gcdAns, 2) "GCD testing ..."
+    fibAns <- getAns "examples/fib.smol"
+    assertEquals (fibAns, 15) "Fibbonacci testing ..."
+    factAns <- getAns "examples/fact.smol"
+    assertEquals (factAns, 120) "Factorial testing ..."
 
 
-propLinId :: [Double] -> [Double] -> Bool
-propLinId xs ys = and $ zipWith (\a b -> abs (a - b) < 0.00001) (linInter points x) y
-  where
-    points = L.nubBy (\a b -> fst a == fst b) (zip (L.sort xs) ys)
-    (x, y) = unzip points
+getAns :: String -> IO Int
+getAns name = do
+      prog <- readFile name
+      let log = "NULL"
+      run prog log
 
-propLagId :: [Double] -> [Double] -> Bool
-propLagId xs ys = and $ zipWith (\a b -> abs (a - b) < 0.00001) (lagInter points x) y
-  where
-    points = L.nubBy (\a b -> fst a == fst b) (zip (L.sort xs) ys)
-    (x, y) = unzip points
+assertEquals :: (Eq a) => (a, a) -> String -> IO ()
+assertEquals (a, b) testDesc =
+  putStrLn $ (if a == b then "Passed: " else "Failed: ") <> testDesc
