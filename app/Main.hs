@@ -1,32 +1,39 @@
 module Main (main) where
 
-import Set
+import Graphics.Gnuplot.Simple
+import Lib
+import System.Environment
+
+reader :: Bool -> IO [[String]]
+reader debug = do
+  fmap (map words . lines) $ if not debug then getContents else readFile "test.txt"
+
+printer :: (Show a) => [a] -> IO ()
+printer [] = putStrLn ""
+printer (x : xs) = do
+  print x
+  printer xs
 
 main :: IO ()
 main = do
-    let s1 :: Set Int
-        s1 = fromList [1,2,2,3,4,4,4]
-
-        s2 :: Set Int
-        s2 = fromList [2,4,5]
-
-    putStrLn "Set 1:"
-    print (toList s1)
-
-    putStrLn "Set 2:"
-    print (toList s2)
-
-    putStrLn "Union:"
-    print (toList $ union s1 s2)
-
-    putStrLn "Intersection:"
-    print (toList $ intersection s1 s2)
-
-    putStrLn "Difference:"
-    print (toList $ difference s1 s2)
-
-    putStrLn "Filter (>3) on s1:"
-    print (toList $ filterSet (>3) s1)
-
-    putStrLn "Map (*10) on s1:"
-    print (toList $ mapSet (*10) s1)
+  args <- getArgs
+  let [start, step, end, m, db] = map read args :: [Double]
+  let debug = db == 1
+  let methods = [[linInter], [lagInter], [linInter, lagInter]] !! round m
+  list <- reader debug
+  let range = [start, start + step .. end]
+  let points = map (\[w1, w2] -> (read w1, read w2)) list :: [(Double, Double)]
+  let res = map (\f -> f points range) methods
+  if not debug
+    then mapM_ (printer . zip range) res
+    else do
+      plotPaths
+        [ Key Nothing,
+          Title "The best interpolation ever",
+          Custom "grid" []
+          {--,XRange xs
+          ,YRange ys--}
+        ]
+        $ map (zip range) res
+      _ <- getLine
+      return ()

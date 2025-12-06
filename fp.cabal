@@ -25,8 +25,7 @@ source-repository head
 
 library
   exposed-modules:
-      SCHashmap
-      Set
+      Lib
   other-modules:
       Paths_fp
   autogen-modules:
@@ -37,6 +36,7 @@ library
   build-depends:
       QuickCheck
     , base >=4.7 && <5
+    , gnuplot
     , hashable
     , hashtables
     , text
@@ -55,6 +55,7 @@ executable fp-exe
       QuickCheck
     , base >=4.7 && <5
     , fp
+    , gnuplot
     , hashable
     , hashtables
     , text
@@ -74,6 +75,7 @@ test-suite fp-test
       QuickCheck
     , base >=4.7 && <5
     , fp
+    , gnuplot
     , hashable
     , hashtables
     , text

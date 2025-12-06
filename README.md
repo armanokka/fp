@@ -1,190 +1,62 @@
-# Лабораторная работа 2.
-Вариант: sc-set
+# Лабораторная работа 3.
 
 
 ФИО: Торениязов Арман Ажинияз Улы 
 
-Цель: освоиться с построением пользовательских типов данных, полиморфизмом, рекурсивными алгоритмами и средствами тестирования (unit testing, property-based testing).
+Цель: получить навыки работы с вводом/выводом, потоковой обработкой данных, командной строкой.
 
-## Структура
-Множество (`Set`) реализовано как враппер над собственной хеш-таблицей `Table`, где важен только факт присутствия ключа, а не количество вхождений. Поэтому в таблице хранятся пары вида `k -> ()`:
-```
-newtype Set a = Set (SCH.Table a ())
-    deriving (Show)
-```
 ## Реализация
-### Основные операции Set
-### Вставка элементов
 ```
-insert :: (Eq a, Hashable a) => a -> Set a -> Set a
-insert x (Set table) = Set (SCH.insert x () table)
-```
-
-### Удаление элементов
-```
-delete :: (Eq a, Hashable a) => a -> Set a -> Set a
-delete x (Set table) = Set (SCH.delete x table)
-```
-
-### Объединение
-```
-union :: (Eq a, Hashable a) => Set a -> Set a -> Set a
-union (Set t1) (Set t2) =
-    Set (SCH.unionWith (\_ _ -> ()) t1 t2)
-```
-
-### Разность и пересечение
-```
-difference :: (Eq a, Hashable a) => Set a -> Set a -> Set a
-difference (Set t1) (Set t2) =
-    Set $ foldr removeIfInT2 t1 (SCH.toList t2)
+linInter :: (Fractional a, Ord a, Show a) => [Point a] -> [a] -> [a]
+linInter p l = fst $ help (const 0) p l
   where
-    removeIfInT2 (k, _) acc = SCH.delete k acc
-intersection :: (Eq a, Hashable a) => Set a -> Set a -> Set a
-intersection (Set t1) (Set t2) =
-    Set $ foldr addIfCommon SCH.empty (SCH.toList t1)
-  where
-    addIfCommon (k, _) acc =
-        if SCH.member k t2
-           then SCH.insert k () acc
-           else acc
+    help :: (Fractional a, Ord a, Show a) => Func a -> [Point a] -> [a] -> ([a], Func a)
+    help f points list = case points of
+      [] -> (map f list, f)
+      [(x1, y1)] ->
+        let newF x = if f x1 /= y1 then y1 else f x in (map newF list, newF)
+      ((x1, y1) : (x2, y2) : _) -> case list of
+        [] -> ([], f)
+        (cur : gen)
+          | cur < x1 ->
+              let newF = if f x1 /= y1 then linearF else f
+                  (rest, finalF) = help newF points gen
+               in (newF cur : rest, finalF)
+          | cur >= x1 && cur <= x2 ->
+              let newF x
+                    | x >= x1 = linearF x
+                    | otherwise = f x
+                  (rest, finalF) = help newF points gen
+               in (newF cur : rest, finalF)
+          | cur > x2 ->
+              let (rest, finalF) = help f (tail points) gen
+               in (f cur : rest, finalF)
+        where
+          linearF x = k * x + b
+          k = (y1 - y2) / (x1 - x2)
+          b = y1 - k * x1
 ```
-
-### Размер множества
-```
-size :: Set a -> Int
-size (Set table) = length (SCH.toList table)
-```
-
-### Фильтрация
-```
-filterSet :: (Eq a, Hashable a) => (a -> Bool) -> Set a -> Set a
-filterSet p = fromList . filter p . toList
-```
-
-### Отображение
-```
-mapSet :: (Eq b, Hashable b) => (a -> b) -> Set a -> Set b
-mapSet f = fromList . map f . toList
-```
-
-### Свёртки
-```
-foldrSet :: (a -> b -> b) -> b -> Set a -> b
-foldrSet f z = foldr f z . toList
-
-foldlSet :: (b -> a -> b) -> b -> Set a -> b
-foldlSet f z = foldl f z . toList
-```
-
-### Реализация классов типов
-Моносоединение (`Semigroup`) и моноид (`Monoid`) определены через операцию объединения множества:
-```
-instance (Eq a, Hashable a) => Semigroup (Set a) where
-    (<>) = union
-
-instance (Eq a, Hashable a) => Monoid (Set a) where
-    mempty = empty
-```
-
-### Eq
-Для корректного и эффективного сравнения двух множеств (без зависимости от внутреннего порядка бакетов) реализовано следующее:
-```
-instance (Eq a, Hashable a) => Eq (Set a) where
-    s1 == s2 =
-        size s1 == size s2 &&
-        all (`member` s2) (toList s1)
-```
-
-Сравнение происходит в два шага: 
-
-- Сравниваются размеры множеств (size s1 == size s2)
-
-- Проверяется, что каждый элемент из s1 содержится в s2.
-
-## Тестирование
-
-## Для генерации случайных множеств определён экземпляр Arbitrary:
-```
-instance (Eq a, Hashable a, Arbitrary a) => Arbitrary (S.Set a) where
-  arbitrary = S.fromList <$> arbitrary
-```
-## Свойства моноида
-```
-propMonoidLeftId :: (Eq a, Hashable a) => S.Set a -> Bool
-propMonoidLeftId a = S.empty `S.union` a == a
-
-propMonoidRightId :: (Eq a, Hashable a) => S.Set a -> Bool
-propMonoidRightId a = a `S.union` S.empty == a
-
-propMonoidAssociativity :: (Eq a, Hashable a) => S.Set a -> S.Set a -> S.Set a -> Bool
-propMonoidAssociativity a b c =
-    a `S.union` (b `S.union` c) == (a `S.union` b) `S.union` c
-```
-
-В тестах они вызываются так:
-```
-main :: IO ()
-main = do
-  putStrLn "Testing Monoid laws for Set..."
-  quickCheck (S.propMonoidLeftId        :: S.Set Int -> Bool)
-  quickCheck (S.propMonoidRightId       :: S.Set Int -> Bool)
-  quickCheck (S.propMonoidAssociativity :: S.Set Int -> S.Set Int -> S.Set Int -> Bool)
-```
-
-## Корректность union:
-```
-prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool
-prop_unionMember x a b =
-  S.member x (S.union a b) == (S.member x a || S.member x b)
-```
-
-## Запуск этих свойств:
-```
-  putStrLn "Testing size correctness..."
-  quickCheck (prop_sizeCorrectness :: [Int] -> Bool)
-
-  putStrLn "Testing insert..."
-  quickCheck (prop_insertMember :: Int -> S.Set Int -> Bool)
-
-  putStrLn "Testing delete..."
-  quickCheck (prop_deleteNotMember :: Int -> S.Set Int -> Bool)
-
-  putStrLn "Testing union..."
-  quickCheck (prop_unionMember :: Int -> S.Set Int -> S.Set Int -> Bool)
-  ```
 ## Результаты
 ### stacktest
 ```
-Testing Monoid laws for Set ...
-+++ OK, passed 100 tests.
-+++ OK, passed 100 tests.
-+++ OK, passed 100 tests.
-Testing size correctness...
-+++ OK, passed 100 tests.
-Testing insert...
-+++ OK, passed 100 tests.
-Testing delete...
-+++ OK, passed 100 tests.
-Testing union...
-+++ OK, passed 100 tests.
+Cheking lagrangia interpolation
++++ OK, passed 1000 tests.
+Cheking linear interpolation
++++ OK, passed 1000 tests.
 ```
 ### stackrun
 ```
-Set 1:
-[1,2,3,4]
-Set 2:
-[2,4,5]
-Union:
-[1,2,3,4,5]
-Intersection:
-[2,4]
-Difference:
-[1,3]
-Filter (>3) on s1:
-[4]
-Map (*10) on s1:
-[40,10,20,30]
+0 1 5 0 0
+1 2
+3 0
+(0.0,3.0)
+(1.0,2.0)
+(2.0,1.0)
+(3.0,0.0)
+4 10
+(4.0,10.0)
+<ctrll+C>
+(5.0,20.0)
 ```
 # Вывод
-В ходе работы была реализована структура данных `Set` на основе отдельной цепочечной хеш-таблицы (`sc-set`), поддерживающая вставку, удаление, фильтрацию, отображение и свёртки. Структура была определена как моноид, а её свойства проверены с помощью property-based тестирования. Работа позволила на практике применить ключевые принципы функционального программирования - неизменяемость, полиморфизм, композицию функций и абстракцию поверх пользовательских типов.
+В ходе выполнения второй лабораторной работы были реализованы два метода интерполяции - линейная и лагранжева - с поддержкой потокового ввода данных и управления параметрами через командную строку. Программа умеет как печатать результаты в стандартный вывод, так и визуализировать полученную аппроксимацию при помощи `gnuplot`, что позволило на практике поработать с вводом/выводом и обработкой данных в потоке. Корректность реализации была проверена с использованием property-based тестирования (QuickCheck), где интерполяция сверялась с исходными опорными точками. В результате работа показала, как на Haskell можно сочетать численные методы, чистые функции и удобные средства взаимодействия с внешней средой.

@@ -25,6 +25,7 @@ dependencies:
 - hashable
 - hashtables
 - QuickCheck
+- gnuplot
 
 ghc-options:
 - -Wall
